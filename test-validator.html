@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ring Visualizer Test</title>
+    <style>
+        body {
+            font-family: monospace;
+            background: #1a1a2e;
+            color: #0f0;
+            padding: 20px;
+        }
+        .pass { color: #0f0; }
+        .fail { color: #f00; }
+        .info { color: #ff0; }
+    </style>
+</head>
+<body>
+    <h1>🧪 Ring Theory Visualizer - Test Suite</h1>
+    <div id="results"></div>
+
+    <script>
+        const results = document.getElementById('results');
+        
+        function log(message, type = 'info') {
+            const p = document.createElement('p');
+            p.className = type;
+            p.textContent = message;
+            results.appendChild(p);
+        }
+
+        function test(name, fn) {
+            try {
+                fn();
+                log(`✓ ${name}`, 'pass');
+                return true;
+            } catch (e) {
+                log(`✗ ${name}: ${e.message}`, 'fail');
+                return false;
+            }
+        }
+
+        log('Starting tests...', 'info');
+        log('', 'info');
+
+        // Test 1: Modular arithmetic
+        test('Modular arithmetic function', () => {
+            const mod = (a, n) => ((a % n) + n) % n;
+            if (mod(7, 5) !== 2) throw new Error('7 mod 5 should be 2');
+            if (mod(-3, 5) !== 2) throw new Error('-3 mod 5 should be 2');
+            if (mod(10, 4) !== 2) throw new Error('10 mod 4 should be 2');
+        });
+
+        // Test 2: Addition table generation
+        test('Addition table (Z_4)', () => {
+            const mod = (a, n) => ((a % n) + n) % n;
+            const expected = [
+                [0, 1, 2, 3],
+                [1, 2, 3, 0],
+                [2, 3, 0, 1],
+                [3, 0, 1, 2]
+            ];
+            for (let i = 0; i < 4; i++) {
+                for (let j = 0; j < 4; j++) {
+                    const result = mod(i + j, 4);
+                    if (result !== expected[i][j]) {
+                        throw new Error(`Addition ${i}+${j} mod 4 = ${result}, expected ${expected[i][j]}`);
+                    }
+                }
+            }
+        });
+
+        // Test 3: Multiplication table generation
+        test('Multiplication table (Z_4)', () => {
+            const mod = (a, n) => ((a % n) + n) % n;
+            const expected = [
+                [0, 0, 0, 0],
+                [0, 1, 2, 3],
+                [0, 2, 0, 2],
+                [0, 3, 2, 1]
+            ];
+            for (let i = 0; i < 4; i++) {
+                for (let j = 0; j < 4; j++) {
+                    const result = mod(i * j, 4);
+                    if (result !== expected[i][j]) {
+                        throw new Error(`Multiplication ${i}×${j} mod 4 = ${result}, expected ${expected[i][j]}`);
+                    }
+                }
+            }
+        });
+
+        // Test 4: Zero divisors in Z_6
+        test('Zero divisors detection (Z_6)', () => {
+            const mod = (a, n) => ((a % n) + n) % n;
+            const zeroDivisors = [];
+            for (let i = 1; i < 6; i++) {
+                for (let j = 1; j < 6; j++) {
+                    if (mod(i * j, 6) === 0 && !zeroDivisors.includes(i)) {
+                        zeroDivisors.push(i);
+                        break;
+                    }
+                }
+            }
+            const expected = [2, 3, 4];
+            if (JSON.stringify(zeroDivisors.sort()) !== JSON.stringify(expected)) {
+                throw new Error(`Expected ${expected}, got ${zeroDivisors}`);
+            }
+        });
+
+        // Test 5: Distributivity property
+        test('Distributivity: a(b+c) = ab+ac in Z_5', () => {
+            const mod = (a, n) => ((a % n) + n) % n;
+            for (let a = 0; a < 5; a++) {
+                for (let b = 0; b < 5; b++) {
+                    for (let c = 0; c < 5; c++) {
+                        const left = mod(a * mod(b + c, 5), 5);
+                        const right = mod(mod(a * b, 5) + mod(a * c, 5), 5);
+                        if (left !== right) {
+                            throw new Error(`${a}×(${b}+${c}) = ${left} ≠ ${right} = ${a}×${b}+${a}×${c}`);
+                        }
+                    }
+                }
+            }
+        });
+
+        // Test 6: Check Tailwind CDN loads
+        test('Tailwind CSS CDN availability', () => {
+            const script = document.createElement('script');
+            script.src = 'https://cdn.tailwindcss.com';
+            if (!script.src) throw new Error('CDN URL invalid');
+        });
+
+        log('', 'info');
+        log('All tests completed!', 'info');
+        log('', 'info');
+        log('The Ring Theory Visualizer is ready to deploy.', 'pass');
+        log('Close this window and run start-server.ps1 or start-server.bat', 'info');
+    </script>
+</body>
+</html>

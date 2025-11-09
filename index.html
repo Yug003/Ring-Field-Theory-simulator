@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>💍 Ring Theory Visualizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes zoomIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .fade-in {
+            animation: fadeIn 0.4s ease-out;
+        }
+        .zoom-in {
+            animation: zoomIn 0.5s ease-out;
+        }
+        .table-cell:hover {
+            transform: scale(1.15);
+            z-index: 10;
+            box-shadow: 0 0 15px rgba(147, 51, 234, 0.6);
+        }
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.95);
+            color: white;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            pointer-events: none;
+            z-index: 1000;
+            white-space: nowrap;
+            border: 2px solid rgba(147, 51, 234, 0.7);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+        }
+        #cyclic-wheel {
+            width: 100%;
+            height: 300px;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-gray-900 via-purple-900 to-gray-900 min-h-screen text-white">
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+        <!-- Header -->
+        <header class="text-center mb-12">
+            <h1 class="text-5xl font-bold mb-4 bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
+                💍 Ring Theory Visualizer
+            </h1>
+            <p class="text-gray-300 text-lg">
+                Explore modular arithmetic rings ℤₙ interactively
+            </p>
+        </header>
+
+        <!-- Controls -->
+        <div class="bg-gray-800 rounded-lg shadow-2xl p-6 mb-8 border border-purple-500/30">
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-4 mb-4">
+                <label for="modulus" class="text-xl font-semibold">
+                    Select Modulus n:
+                </label>
+                <input 
+                    type="number" 
+                    id="modulus" 
+                    min="2" 
+                    max="12" 
+                    value="4"
+                    class="bg-gray-700 border border-purple-500 rounded-lg px-4 py-2 text-center text-2xl font-bold w-24 focus:ring-2 focus:ring-purple-400 focus:outline-none"
+                />
+                <button 
+                    onclick="generateRing()"
+                    class="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-bold py-3 px-8 rounded-lg shadow-lg transform transition hover:scale-105 active:scale-95"
+                >
+                    Generate Ring ℤₙ
+                </button>
+            </div>
+            
+            <!-- Color Mode Selector -->
+            <div class="flex items-center justify-center gap-3 pt-4 border-t border-purple-500/20">
+                <label for="color-mode" class="text-lg font-semibold text-purple-300">
+                    🎨 Color Mode:
+                </label>
+                <select 
+                    id="color-mode" 
+                    onchange="generateRing()"
+                    class="bg-gray-700 border border-purple-500 rounded-lg px-4 py-2 text-white font-semibold focus:ring-2 focus:ring-purple-400 focus:outline-none cursor-pointer"
+                >
+                    <option value="rainbow">🌈 Rainbow Pattern</option>
+                    <option value="gradient">🎨 Gradient Hue</option>
+                    <option value="grayscale">⚫ Grayscale</option>
+                    <option value="none">🚫 None (Dark)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Pattern Insight Panel (Dynamic) -->
+        <div id="pattern-insight" class="bg-gradient-to-r from-indigo-900/50 to-purple-900/50 rounded-lg shadow-lg p-6 mb-8 border border-indigo-500/30 zoom-in">
+            <h2 class="text-2xl font-bold mb-3 text-indigo-300 text-center">🔍 Pattern Insights</h2>
+            <div id="insight-content" class="text-center text-lg font-semibold text-gray-200">
+                <!-- Dynamically updated based on n -->
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-gray-200 mt-4">
+                <div class="bg-gray-800/50 rounded-lg p-4">
+                    <p class="text-sm">📈 <strong>Increase n</strong> and observe how modular patterns shift and wrap around!</p>
+                </div>
+                <div class="bg-gray-800/50 rounded-lg p-4">
+                    <p class="text-sm">🌀 <strong>Notice:</strong> Each row in the addition table is a rotation of the previous one.</p>
+                </div>
+                <div class="bg-gray-800/50 rounded-lg p-4">
+                    <p class="text-sm">🎨 <strong>Color patterns:</strong> Rainbow mode shows the cyclic structure vividly!</p>
+                </div>
+            </div>
+            <p class="text-center text-sm text-gray-400 mt-4">💡 Hover over cells to see operation details • Try different color modes above!</p>
+        </div>
+
+        <!-- Cyclic Wheel Visualization -->
+        <div class="bg-gray-800 rounded-lg shadow-2xl p-6 mb-8 border border-pink-500/30 zoom-in">
+            <h2 class="text-2xl font-bold mb-4 text-pink-400 text-center">
+                🎡 Cyclic Addition Wheel (ℤ<span id="wheel-mod">4</span>)
+            </h2>
+            <p class="text-center text-sm text-gray-400 mb-4">Watch the cyclic rotation as you add +1 each step</p>
+            <canvas id="cyclic-wheel" class="mx-auto"></canvas>
+            <div class="text-center mt-4">
+                <button 
+                    onclick="animateWheel()" 
+                    class="bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 text-white font-bold py-2 px-6 rounded-lg shadow-lg transform transition hover:scale-105"
+                >
+                    ▶️ Animate Cycle
+                </button>
+            </div>
+        </div>
+
+        <!-- Tables Container -->
+        <div id="tables-container" class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+            <!-- Addition Table -->
+            <div class="bg-gray-800 rounded-lg shadow-2xl p-6 border border-green-500/30 zoom-in">
+                <h2 class="text-2xl font-bold mb-4 text-green-400 text-center">
+                    ➕ Addition Table (mod <span id="add-mod">4</span>)
+                </h2>
+                <div class="overflow-x-auto">
+                    <table id="addition-table" class="w-full border-collapse">
+                        <!-- Generated by JS -->
+                    </table>
+                </div>
+                <p class="text-xs text-gray-400 text-center mt-3">💡 Notice: Each row is a cyclic shift of the previous row!</p>
+            </div>
+
+            <!-- Multiplication Table -->
+            <div class="bg-gray-800 rounded-lg shadow-2xl p-6 border border-blue-500/30 zoom-in">
+                <h2 class="text-2xl font-bold mb-4 text-blue-400 text-center">
+                    ✖️ Multiplication Table (mod <span id="mul-mod">4</span>)
+                </h2>
+                <div class="overflow-x-auto">
+                    <table id="multiplication-table" class="w-full border-collapse">
+                        <!-- Generated by JS -->
+                    </table>
+                </div>
+                <p class="text-xs text-gray-400 text-center mt-3">🔴 Red cells = zero divisors • Look for patterns!</p>
+            </div>
+        </div>
+
+        <!-- Explanation -->
+        <div class="bg-gradient-to-br from-gray-800 to-gray-900 rounded-lg shadow-2xl p-8 border border-yellow-500/30 fade-in">
+            <h2 class="text-3xl font-bold mb-6 text-yellow-400 text-center">
+                📚 Ring Theory Explanation
+            </h2>
+            
+            <div class="space-y-6 text-gray-200 leading-relaxed">
+                <div class="bg-gray-700/50 rounded-lg p-4">
+                    <h3 class="text-xl font-bold text-purple-300 mb-2">What is ℤₙ?</h3>
+                    <p>
+                        <strong>ℤₙ = {0, 1, 2, …, n−1}</strong> is the set of integers modulo n.
+                        All arithmetic operations are performed "modulo n" (remainder after division by n).
+                    </p>
+                    <p class="mt-2 text-sm text-gray-400">
+                        Example: In ℤ₄, we have {0, 1, 2, 3}, and 3 + 2 = 5 mod 4 = 1.
+                    </p>
+                </div>
+
+                <div class="bg-gray-700/50 rounded-lg p-4">
+                    <h3 class="text-xl font-bold text-green-300 mb-2">✓ (ℤₙ, +) is an Abelian Group</h3>
+                    <ul class="list-disc list-inside space-y-2 ml-4">
+                        <li><strong>Closure:</strong> a + b mod n is always in ℤₙ</li>
+                        <li><strong>Associativity:</strong> (a + b) + c = a + (b + c)</li>
+                        <li><strong>Identity:</strong> 0 is the additive identity (a + 0 = a)</li>
+                        <li><strong>Inverse:</strong> Every element a has an inverse (n − a) such that a + (n − a) ≡ 0</li>
+                        <li><strong>Commutativity:</strong> a + b = b + a</li>
+                    </ul>
+                </div>
+
+                <div class="bg-gray-700/50 rounded-lg p-4">
+                    <h3 class="text-xl font-bold text-blue-300 mb-2">✓ (ℤₙ, ×) is a Semigroup (Monoid)</h3>
+                    <ul class="list-disc list-inside space-y-2 ml-4">
+                        <li><strong>Closure:</strong> a × b mod n is always in ℤₙ</li>
+                        <li><strong>Associativity:</strong> (a × b) × c = a × (b × c)</li>
+                        <li><strong>Identity:</strong> 1 is the multiplicative identity (a × 1 = a)</li>
+                        <li class="text-yellow-300"><strong>Note:</strong> Not all elements have multiplicative inverses!</li>
+                    </ul>
+                </div>
+
+                <div class="bg-gray-700/50 rounded-lg p-4">
+                    <h3 class="text-xl font-bold text-pink-300 mb-2">✓ Distributivity Connects Both Operations</h3>
+                    <p>
+                        The distributive law holds: <strong>a × (b + c) = (a × b) + (a × c)</strong>
+                    </p>
+                    <p class="mt-2 text-sm text-gray-400">
+                        This property is what makes (ℤₙ, +, ×) a <strong>ring</strong>!
+                    </p>
+                </div>
+
+                <div class="bg-gray-700/50 rounded-lg p-4">
+                    <h3 class="text-xl font-bold text-orange-300 mb-2">🔴 Zero Divisors and Units</h3>
+                    <p>
+                        <strong>Zero divisors:</strong> Elements a, b ≠ 0 where a × b = 0 (shown in red in the multiplication table).
+                    </p>
+                    <p class="mt-2">
+                        <strong>Units:</strong> Elements with multiplicative inverses. In ℤₙ, an element a is a unit if gcd(a, n) = 1.
+                    </p>
+                    <p class="mt-2 text-sm text-gray-400">
+                        Example: In ℤ₆, 2 × 3 = 0, so 2 and 3 are zero divisors. But in ℤ₇ (prime), no zero divisors exist!
+                    </p>
+                </div>
+
+                <div class="bg-gray-700/50 rounded-lg p-4">
+                    <h3 class="text-xl font-bold text-cyan-300 mb-2">🌍 Why Ring Theory Matters</h3>
+                    <div class="space-y-2">
+                        <p><strong>🔐 Cryptography:</strong> RSA encryption relies on modular arithmetic in rings.</p>
+                        <p><strong>💻 Computer Science:</strong> Hash functions, error correction codes, and digital signatures use ring properties.</p>
+                        <p><strong>🧮 Pure Mathematics:</strong> Rings generalize number systems and help understand polynomial equations.</p>
+                        <p><strong>⚛️ Physics:</strong> Symmetry groups in quantum mechanics are built on ring structures.</p>
+                    </div>
+                </div>
+
+                <div class="bg-gray-700/50 rounded-lg p-4">
+                    <h3 class="text-xl font-bold text-lime-300 mb-2">🧩 Pattern Intuition</h3>
+                    <ul class="list-disc list-inside space-y-2 ml-4 text-sm">
+                        <li><strong>Cyclic symmetry:</strong> Addition tables always show diagonal patterns because of commutativity.</li>
+                        <li><strong>Zero rows/columns:</strong> Multiplying by 0 always gives 0 (absorbing element).</li>
+                        <li><strong>Identity patterns:</strong> The row/column for 1 in multiplication is identical to the headers.</li>
+                        <li><strong>Color gradients:</strong> Lighter colors = smaller values, darker = larger values (modulo n).</li>
+                    </ul>
+                </div>
+
+                <div class="bg-purple-900/30 rounded-lg p-4 border border-purple-500">
+                    <h3 class="text-2xl font-bold text-purple-300 mb-2">🎓 Summary</h3>
+                    <p class="text-lg">
+                        <strong>(ℤₙ, +, ×)</strong> forms a <strong>commutative ring</strong> because:
+                    </p>
+                    <ul class="list-disc list-inside mt-2 space-y-1 ml-4">
+                        <li>Addition forms an Abelian group</li>
+                        <li>Multiplication is associative with identity</li>
+                        <li>Distributivity holds</li>
+                        <li>Both operations are commutative</li>
+                    </ul>
+                    <p class="mt-3 text-yellow-300 font-semibold">
+                        💡 When n is prime, ℤₙ becomes a <strong>field</strong> (every non-zero element has a multiplicative inverse)!
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="text-center mt-12 text-gray-400 text-sm">
+            <p>Ring Theory Visualizer • Pure HTML + JavaScript + Tailwind CSS</p>
+            <p class="mt-2">Press Enter in the input box to quickly regenerate</p>
+        </footer>
+    </div>
+
+    <script>
+        // Modular arithmetic helpers
+        const mod = (a, n) => ((a % n) + n) % n;
+        
+        // Check if number is prime
+        function isPrime(num) {
+            if (num < 2) return false;
+            for (let i = 2; i <= Math.sqrt(num); i++) {
+                if (num % i === 0) return false;
+            }
+            return true;
+        }
+        
+        // Color generation based on value and mode
+        function getColorForValue(value, maxValue, baseHue, mode = 'gradient') {
+            if (mode === 'none') {
+                return 'rgb(55, 65, 81)'; // gray-700
+            }
+            
+            if (mode === 'grayscale') {
+                const intensity = (value / (maxValue - 1)) * 100;
+                const lightness = 20 + (intensity * 0.35);
+                return `hsl(0, 0%, ${lightness}%)`;
+            }
+            
+            if (mode === 'rainbow') {
+                // Rainbow pattern - hue shifts with value
+                const hue = (value / maxValue) * 360;
+                return `hsl(${hue}, 80%, 50%)`;
+            }
+            
+            // Default gradient mode
+            const intensity = (value / (maxValue - 1)) * 100;
+            const lightness = 25 + (intensity * 0.3);
+            const saturation = 40 + (intensity * 0.2);
+            return `hsl(${baseHue}, ${saturation}%, ${lightness}%)`;
+        }
+        
+        // Tooltip management
+        let tooltip = null;
+        
+        function showTooltip(event, text) {
+            if (!tooltip) {
+                tooltip = document.createElement('div');
+                tooltip.className = 'tooltip';
+                document.body.appendChild(tooltip);
+            }
+            tooltip.textContent = text;
+            tooltip.style.display = 'block';
+            tooltip.style.left = (event.pageX + 10) + 'px';
+            tooltip.style.top = (event.pageY + 10) + 'px';
+        }
+        
+        function hideTooltip() {
+            if (tooltip) {
+                tooltip.style.display = 'none';
+            }
+        }
+
+        // Generate addition table
+        function generateAdditionTable(n) {
+            const colorMode = document.getElementById('color-mode').value;
+            const table = document.getElementById('addition-table');
+            table.innerHTML = '';
+
+            // Header row
+            const headerRow = document.createElement('tr');
+            headerRow.innerHTML = '<th class="border border-green-600 bg-green-900 p-2 font-bold text-green-300">+</th>';
+            for (let i = 0; i < n; i++) {
+                headerRow.innerHTML += `<th class="border border-green-600 bg-green-900 p-2 text-green-300">${i}</th>`;
+            }
+            table.appendChild(headerRow);
+
+            // Data rows
+            for (let i = 0; i < n; i++) {
+                const row = document.createElement('tr');
+                row.innerHTML = `<th class="border border-green-600 bg-green-900 p-2 font-bold text-green-300">${i}</th>`;
+                for (let j = 0; j < n; j++) {
+                    const result = mod(i + j, n);
+                    const cell = document.createElement('td');
+                    const color = getColorForValue(result, n, 140, colorMode);
+                    cell.className = 'border border-green-600 p-3 text-center font-semibold table-cell transition-transform cursor-pointer';
+                    cell.style.backgroundColor = color;
+                    cell.textContent = result;
+                    cell.addEventListener('mouseenter', (e) => {
+                        showTooltip(e, `(${i} + ${j}) mod ${n} = ${result}`);
+                    });
+                    cell.addEventListener('mousemove', (e) => {
+                        if (tooltip) {
+                            tooltip.style.left = (e.pageX + 10) + 'px';
+                            tooltip.style.top = (e.pageY + 10) + 'px';
+                        }
+                    });
+                    cell.addEventListener('mouseleave', hideTooltip);
+                    row.appendChild(cell);
+                }
+                table.appendChild(row);
+            }
+        }
+
+        // Generate multiplication table
+        function generateMultiplicationTable(n) {
+            const colorMode = document.getElementById('color-mode').value;
+            const table = document.getElementById('multiplication-table');
+            table.innerHTML = '';
+
+            // Header row
+            const headerRow = document.createElement('tr');
+            headerRow.innerHTML = '<th class="border border-blue-600 bg-blue-900 p-2 font-bold text-blue-300">×</th>';
+            for (let i = 0; i < n; i++) {
+                headerRow.innerHTML += `<th class="border border-blue-600 bg-blue-900 p-2 text-blue-300">${i}</th>`;
+            }
+            table.appendChild(headerRow);
+
+            // Data rows
+            for (let i = 0; i < n; i++) {
+                const row = document.createElement('tr');
+                row.innerHTML = `<th class="border border-blue-600 bg-blue-900 p-2 font-bold text-blue-300">${i}</th>`;
+                for (let j = 0; j < n; j++) {
+                    const result = mod(i * j, n);
+                    const isZero = result === 0 && i !== 0 && j !== 0;
+                    const cell = document.createElement('td');
+                    
+                    if (isZero) {
+                        // Zero divisor - always use red
+                        cell.style.backgroundColor = 'rgb(220, 38, 38)';
+                        cell.className = 'border border-blue-600 p-3 text-center font-semibold table-cell transition-transform cursor-pointer';
+                        cell.addEventListener('mouseenter', (e) => {
+                            showTooltip(e, `(${i} × ${j}) mod ${n} = ${result} • Zero divisor!`);
+                        });
+                    } else {
+                        // Normal cell with color based on mode
+                        const color = getColorForValue(result, n, 210, colorMode);
+                        cell.style.backgroundColor = color;
+                        cell.className = 'border border-blue-600 p-3 text-center font-semibold table-cell transition-transform cursor-pointer';
+                        cell.addEventListener('mouseenter', (e) => {
+                            showTooltip(e, `(${i} × ${j}) mod ${n} = ${result}`);
+                        });
+                    }
+                    
+                    cell.textContent = result;
+                    cell.addEventListener('mousemove', (e) => {
+                        if (tooltip) {
+                            tooltip.style.left = (e.pageX + 10) + 'px';
+                            tooltip.style.top = (e.pageY + 10) + 'px';
+                        }
+                    });
+                    cell.addEventListener('mouseleave', hideTooltip);
+                    row.appendChild(cell);
+                }
+                table.appendChild(row);
+            }
+        }
+
+        // Update pattern insights based on n
+        function updateInsights(n) {
+            const insightContent = document.getElementById('insight-content');
+            const prime = isPrime(n);
+            
+            if (prime) {
+                insightContent.innerHTML = `
+                    <span class="text-green-400">✨ ℤ${n} is a <strong>FIELD</strong>!</span><br>
+                    <span class="text-sm text-gray-300">Every nonzero element has a multiplicative inverse. No zero divisors exist!</span>
+                `;
+            } else {
+                insightContent.innerHTML = `
+                    <span class="text-orange-400">⚠️ ℤ${n} is <strong>NOT a field</strong> (composite number)</span><br>
+                    <span class="text-sm text-gray-300">Watch for zero divisors (red cells) in the multiplication table!</span>
+                `;
+            }
+        }
+        
+        // Draw cyclic wheel
+        function drawCyclicWheel(n, highlightIndex = -1) {
+            const canvas = document.getElementById('cyclic-wheel');
+            const ctx = canvas.getContext('2d');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = Math.min(rect.width - 40, 400);
+            canvas.height = 300;
+            
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = Math.min(centerX, centerY) - 40;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw circle
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+            ctx.strokeStyle = 'rgba(147, 51, 234, 0.5)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // Draw points and labels
+            for (let i = 0; i < n; i++) {
+                const angle = (i / n) * 2 * Math.PI - Math.PI / 2;
+                const x = centerX + radius * Math.cos(angle);
+                const y = centerY + radius * Math.sin(angle);
+                
+                // Draw point
+                ctx.beginPath();
+                ctx.arc(x, y, i === highlightIndex ? 12 : 8, 0, 2 * Math.PI);
+                
+                if (i === highlightIndex) {
+                    ctx.fillStyle = 'rgb(236, 72, 153)';
+                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = 'rgb(236, 72, 153)';
+                } else {
+                    ctx.fillStyle = 'rgb(167, 139, 250)';
+                    ctx.shadowBlur = 0;
+                }
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                
+                // Draw label
+                ctx.fillStyle = 'white';
+                ctx.font = 'bold 16px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const labelX = centerX + (radius + 25) * Math.cos(angle);
+                const labelY = centerY + (radius + 25) * Math.sin(angle);
+                ctx.fillText(i.toString(), labelX, labelY);
+            }
+            
+            // Draw arrow if highlighting
+            if (highlightIndex >= 0) {
+                const angle = (highlightIndex / n) * 2 * Math.PI - Math.PI / 2;
+                const startX = centerX;
+                const startY = centerY;
+                const endX = centerX + (radius - 20) * Math.cos(angle);
+                const endY = centerY + (radius - 20) * Math.sin(angle);
+                
+                ctx.beginPath();
+                ctx.moveTo(startX, startY);
+                ctx.lineTo(endX, endY);
+                ctx.strokeStyle = 'rgb(236, 72, 153)';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                
+                // Arrowhead
+                const headlen = 15;
+                const arrowAngle = Math.atan2(endY - startY, endX - startX);
+                ctx.beginPath();
+                ctx.moveTo(endX, endY);
+                ctx.lineTo(endX - headlen * Math.cos(arrowAngle - Math.PI / 6), endY - headlen * Math.sin(arrowAngle - Math.PI / 6));
+                ctx.lineTo(endX - headlen * Math.cos(arrowAngle + Math.PI / 6), endY - headlen * Math.sin(arrowAngle + Math.PI / 6));
+                ctx.closePath();
+                ctx.fillStyle = 'rgb(236, 72, 153)';
+                ctx.fill();
+            }
+        }
+        
+        // Animate cyclic wheel
+        let animationInterval = null;
+        function animateWheel() {
+            const n = parseInt(document.getElementById('modulus').value);
+            if (animationInterval) {
+                clearInterval(animationInterval);
+            }
+            
+            let currentIndex = 0;
+            animationInterval = setInterval(() => {
+                drawCyclicWheel(n, currentIndex);
+                currentIndex = (currentIndex + 1) % n;
+                if (currentIndex === 0) {
+                    setTimeout(() => {
+                        clearInterval(animationInterval);
+                        animationInterval = null;
+                        drawCyclicWheel(n);
+                    }, 500);
+                }
+            }, 500);
+        }
+
+        // Main generation function
+        function generateRing() {
+            const n = parseInt(document.getElementById('modulus').value);
+            
+            // Validate input
+            if (n < 2 || n > 12 || isNaN(n)) {
+                alert('Please enter a number between 2 and 12');
+                return;
+            }
+
+            // Update modulus displays
+            document.getElementById('add-mod').textContent = n;
+            document.getElementById('mul-mod').textContent = n;
+            document.getElementById('wheel-mod').textContent = n;
+            
+            // Update insights
+            updateInsights(n);
+            
+            // Draw cyclic wheel
+            drawCyclicWheel(n);
+
+            // Generate tables
+            generateAdditionTable(n);
+            generateMultiplicationTable(n);
+
+            // Trigger zoom-in animation
+            const containers = document.querySelectorAll('.zoom-in, .fade-in');
+            containers.forEach(container => {
+                container.style.animation = 'none';
+                setTimeout(() => {
+                    if (container.classList.contains('zoom-in')) {
+                        container.style.animation = 'zoomIn 0.5s ease-out';
+                    } else {
+                        container.style.animation = 'fadeIn 0.4s ease-out';
+                    }
+                }, 10);
+            });
+        }
+
+        // Event listeners
+        document.getElementById('modulus').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                generateRing();
+            }
+        });
+
+        // Generate default ring on load
+        window.addEventListener('load', () => {
+            generateRing();
+        });
+    </script>
+</body>
+</html>
